@@ -1,0 +1,38 @@
+name: CI/CD Simple MERN App
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ejecutar pruebas del backend en Docker
+        run: docker build --target test -t mern-app-test .
+
+  build:
+    runs-on: self-hosted
+    needs: test
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construir imagenes (backend + frontend)
+        run: docker compose build
+
+  deploy:
+    runs-on: self-hosted
+    needs: build
+    steps:
+      - uses: actions/checkout@v5
+      - name: Desplegar contenedores
+        run: docker compose up -d
+      - name: Verificar que la app responde
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:3000/api/v1/people && curl -fsS -o /dev/null http://localhost:8080; then echo; echo "App desplegada OK"; exit 0; fi
+            echo "Esperando a la app ($i/20)..."; sleep 6
+          done
+          docker compose logs backend
+          exit 1
